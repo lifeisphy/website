@@ -124,7 +124,12 @@ function summaryTags_entry(file_tree){
     }
     return tags;
 }
-file_tree = readFileTree('/');
-setPageUpDownInfo(file_tree);
-tags = summaryTags_entry(file_tree);
-module.exports = { readFileTree, printFileTree , file_tree, tags, findInFileTree };
+
+file_tree = null;
+tags = null;
+function update(){
+    file_tree = readFileTree('/');
+    setPageUpDownInfo(file_tree);
+    tags = summaryTags_entry(file_tree);
+}
+module.exports = { readFileTree, printFileTree , file_tree, tags, findInFileTree, update };
