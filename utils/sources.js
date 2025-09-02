@@ -7,17 +7,18 @@ if(!fs.existsSync('public/pics')){
 if(!fs.existsSync('public/audios')){
     fs.mkdirSync('public/audios', { recursive: true });
 }
-bgmList = null;
-pictureList = null;
+global.bgmList = null;
+global.pictureList = null;
 
 function update(){
-    bgmList = fs.readdirSync('public/audios')
+
+    global.bgmList = fs.readdirSync('public/audios')
         .filter(file => file.endsWith('.mp3') || file.endsWith('.wav') || file.endsWith('.flac'))
         // .map(file => file.replace('\\','/'))
         .map(file => path.join('/audios/', file));
-    
-    
-    pictureList = fs.readdirSync('public/pics')
+
+
+    global.pictureList = fs.readdirSync('public/pics')
         .filter(file => file.endsWith('.jpg') || file.endsWith('.png') || file.endsWith('.jpeg') || file.endsWith('.webp'))
         // .map(file => file.replace('\\','/'))
         .map(file => {
@@ -41,4 +42,4 @@ function update(){
         });
 }
 
-module.exports = { bgmList, pictureList , update};
+module.exports = { bgmList: global.bgmList, pictureList: global.pictureList, update };

@@ -4,7 +4,7 @@ const path = require('path');
 const markedKatex = require("marked-katex-extension");
 const express = require("express");
 const {inlineKatex, blockKatex} = require("./utils/katex_ext.ts");
-const { tags, file_tree, findInFileTree, }= require("./utils/files.js");
+var files = require("./utils/files.js");
 const ejs = require("ejs");
 const matter = require('gray-matter');
 const { options, default_index, katex_macros, tag_options } = require("./options.js");
@@ -14,10 +14,10 @@ const {BlockExtensionGenerator, theoremBlockExtension} = require("./utils/block_
 // 打开template备用
 const { filter_before, filter_after } = require('./utils/mdFilter.js');
 const getTime = require('./utils/file_stat.js');
-const {bgmList, pictureList} = require('./utils/sources.js');
+var sources = require('./utils/sources.js');
 const { render } = require('less');
 
-const data = require('./data.js');
+const secret = require('./secret.js');
 const session = require('express-session');
 const svgCaptcha = require('svg-captcha');
 
@@ -25,7 +25,7 @@ var {add_comment, ensure_post_exists} = require("./utils/comments.js");
 const router = express.Router();
 router.use(express.urlencoded({ extended: true }));
 router.use(session({
-    secret: data.secret_key,
+    secret: secret.secret_key,
     resave: false,
     saveUninitialized: true
 }));
@@ -83,7 +83,7 @@ var handler = function (req, res) {
     var opts = {};
     opts.full_page = !Info['partial'];
     opts.is_slides = Info['slides'];
-    opts.file_tree = file_tree;
+    opts.file_tree = global.file_tree;
     opts.gen_toc = false;
     opts.SpecifiedScreenWidth = 500; // for mobile devices
     if (Info['isPath']) { // accessing a directory, make sure which file to show
@@ -95,7 +95,7 @@ var handler = function (req, res) {
             res.status(404).send('Not a directory: ' + Info['pathname']);
             return;
         }
-        var ent = findInFileTree(file_tree, (element) => {
+        var ent = files.findInFileTree(global.file_tree, (element) => {
             return element.fs_path === fs_path || element.fs_path+ path.sep === fs_path ;
         });
         var res_path ='';
@@ -159,10 +159,10 @@ var handler = function (req, res) {
         htmlRawContent = filter_after(htmlRawContent); // execute filter to the file
         
         // look up the corresponding entry in file_tree
-        var ent = findInFileTree(file_tree, (element) => {
+        var ent = files.findInFileTree(global.file_tree, (element) => {
         return element.fs_path === fs_path;
         });
-        console.log(ent);
+        // console.log(ent);
         var { comment_exists, get_comments, get_comments_count } = require("./utils/comments.js");
         if(Info['get_comment']) {
             res.status(200).json(get_comments(Info['comment_post_path'],Info['comment_start'], options.max_comment_limit_per_page));
@@ -185,7 +185,6 @@ var handler = function (req, res) {
         opts.comments_count = comment_exists(ent.site_path) ? get_comments_count(ent.site_path) : 0;
         opts.max_comment_limit_per_page = options.max_comment_limit_per_page;
     }
-    console.log(opts.show_comments, opts.comments_count,opts.comments);
     ejs.renderFile(options.page_template, opts, function (err, str) {
         if (err) {
             console.error('Error rendering template:', err);
@@ -201,12 +200,12 @@ router.get('/tags/:tag', (req, res) => {
     const Info = parseRequest(req);
     const tag = req.params.tag;
     
-    if( !tags[tag]) {
+    if( !global.tags[tag]) {
         res.status(404).send('Tag Not Found: ' + tag);
         return;
     }
     const summaries = {};
-    const posts = tags[tag];
+    const posts = global.tags[tag];
     posts.forEach(post => {
         const content = fs.readFileSync(post.fs_path, 'utf8');
         const parsed = matter(content);

@@ -99,7 +99,6 @@ function summaryTags(fileTree){
                     }
                     tags[mdtags].push(element);// Add the file path to the tag
                 }
-                // console.log(tags);
             }
         } else {
             if(element.children){
@@ -125,11 +124,12 @@ function summaryTags_entry(file_tree){
     return tags;
 }
 
-file_tree = null;
-tags = null;
+global.file_tree = null;
+global.tags = null;
 function update(){
-    file_tree = readFileTree('/');
-    setPageUpDownInfo(file_tree);
-    tags = summaryTags_entry(file_tree);
+    global.file_tree = readFileTree('/');
+    setPageUpDownInfo(global.file_tree);
+    global.tags = summaryTags_entry(global.file_tree);
+    // console.log(global.file_tree, global.tags);
 }
-module.exports = { readFileTree, printFileTree , file_tree, tags, findInFileTree, update };
+module.exports = { readFileTree, printFileTree , file_tree: global.file_tree, tags: global.tags, findInFileTree, update };
