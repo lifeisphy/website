@@ -11,5 +11,8 @@
     "open": "^10.1.2",
     "reveal.js": "^5.2.1",
     "svg-captcha": "^1.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.8.1"
   }
 }

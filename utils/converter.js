@@ -16,6 +16,6 @@ function file_convert(filename) {
     var html = marked(md);
     html = filter_after(html);
     fs.writeFileSync(filename + '.html', html, 'utf8'); // 同步写入文件
-    console.log('file saved to ' + filename + '.html');
+    console.log('file saved to "' + filename + '.html"');
 }
 module.exports = { file_convert };
