@@ -97,6 +97,7 @@ class SyntaxTree {
     enterScope(token: Token): ASTNode;
 
     enterScope(typeOrToken: string | Token, value?: string, position?: Position): ASTNode {
+        console.log(`Entering scope ${typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type} with token ${typeof typeOrToken === "string" ? value : typeOrToken.value}`);
         const node = new ASTNode();
         if (typeof typeOrToken === "string") {
             if(! value || !position) {
@@ -112,6 +113,7 @@ class SyntaxTree {
     }
 
     exitScope(typeOrToken: string | Token, value?:string, position?: Position): void {
+        console.log(`Exiting scope ${this.current.type()} with token ${typeOrToken instanceof Token ? typeOrToken.value : typeOrToken}`);
         if (this.current.parent) {
             
             if(typeof typeOrToken === "string") {
@@ -128,6 +130,7 @@ class SyntaxTree {
         }
     }
     addContent(token: Token | ASTNode): ASTNode {
+        console.log(`Adding content to ${this.current.type()}: ${token instanceof Token ? token.value : token.type()}`);
         this.current.addContent(token);
         return this.current;
     }
@@ -142,7 +145,7 @@ interface SyntaxTreeResult {
 function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTreeResult {
     const tree = new SyntaxTree();
     // const stack = new MyStack();
-    
+    console.log('Building syntax tree...');
     const early_stop = (pos !== null);
     if (early_stop && pos !== null) {
         pos = [...pos] as Position;
@@ -155,8 +158,8 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
         
         const line = buf[row];
         let col = 0;
-        
         while (col < line.length) {
+            let shift = 0;
             if (early_stop && pos !== null) {
                 if (row > pos[0] || (col >= pos[1] && row === pos[0])) {
                     flag = true;
@@ -165,22 +168,28 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
             }
             
             const substr = line.substring(col);
+            console.log(`Processing line ${row}, col ${col}: '${substr}'`);
             if (substr.startsWith('$$')) {
                 if ( tree.current.type() === 'display_math') {
                     tree.exitScope('display_math', '$$', [row, col]);
                 } else {
                     tree.enterScope('display_math', '$$', [row, col]);
                 }
-                col += 2;
+                shift = 2;
+                col += shift;
             } else if (substr.startsWith('%') && math_env(tree.current)) {
                 const string = substr.split('\n')[0].split('$$')[0].split('$')[0];
                 tree.addContent(new Token('comment', string, [row, col]));
-                col += string.length + 1;
-            } else if ([/\\\\/, /\\\}/, /\\\{/, /\\\%/].some(pattern => pattern.test(substr))) {
+                shift = string.length + 1;
+                col += shift;
+            } else if ([/^\\[\\{}%, $]/].some(pattern => pattern.test(substr))) {
+                console.log('Escape sequence match');
                 tree.addContent(new Token('escape', substr.substring(0, 2), [row, col]));
-                col += 2;
-            } else if (substr.match(/(!?)\[(.*)\]\((.*)\)/)){
-                const match = substr.match(/(!?)\[(.*)\]\((.*)\)/);
+                shift = 2;
+                col += shift;
+            } else if (substr.match(/^(!?)\[(.*?)\]\((.*?)\)/)){
+                const match = substr.match(/^(!?)\[(.*?)\]\((.*?)\)/);
+                console.log(`Link/Image match: ${match}`);
                 if (match) {
                     const fullMatch = match[0];
                     const excl = match[1];
@@ -190,7 +199,8 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                     tok.desc = description;
                     tok.url = url;
                     tree.addContent(tok);
-                    col += fullMatch.length;
+                    shift = fullMatch.length;
+                    col += shift;
                 }
             } else if (substr.match(/^\$\\fcolorbox\{(.*?)\}\{(.*?)\}\{(.*?)\}\$/)) {
                 const match = substr.match(/^\$\\fcolorbox\{(.*?)\}\{(.*?)\}\{(.*?)\}\$/);
@@ -202,57 +212,63 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                     }else {
                         tree.enterScope('environment', name, [row, col]);
                     }
-
-                    col += fullMatch.length;
+                    shift = fullMatch.length;
+                    col += shift;
                 }
-            } else if (substr.startsWith('**')){
+            } else if (!math_env(tree.current) &&substr.startsWith('**')){
                 // Bold text handling
                 if (tree.current.type() === 'bold' && tree.current.begin_token?.value === '**') {
                     tree.exitScope('bold', '**', [row, col]);
                 } else {
                     tree.enterScope('bold', '**', [row, col]);
                 }
-                col += 2;
-            } else if(substr.startsWith('*')){
+                shift = 2;
+                col += shift;
+            } else if(!math_env(tree.current) &&substr.startsWith('*')){
                 // Italic text handling
                 if (tree.current.type() === 'italic' && tree.current.begin_token?.value === '*') {
                     tree.exitScope('italic', '*', [row, col]);
                 } else {
                     tree.enterScope('italic', '*', [row, col]);
                 }
-                col += 1;
-            } else if (substr.startsWith('~~')) {
+                shift = 1;
+                col += shift;
+            } else if (!math_env(tree.current) &&substr.startsWith('~~')) {
                 // Strikethrough text handling
                 if (tree.current.type() === 'strikethrough' && tree.current.begin_token?.value === '~~') {
                     tree.exitScope('strikethrough', '~~', [row, col]);
                 } else {
                     tree.enterScope('strikethrough', '~~', [row, col]);
                 }
-                col += 2;
-            } else if (substr.startsWith('~')) {
+                shift = 2;
+                col += shift;
+            } else if (!math_env(tree.current) &&substr.startsWith('~')) {
                 // Subscript text handling
                 if (tree.current.type() === 'subscript' && tree.current.begin_token?.value === '~') {
                     tree.exitScope('subscript', '~', [row, col]);
                 } else {
                     tree.enterScope('subscript', '~', [row, col]);
                 }
-                col += 1;
-            } else if (substr.startsWith('==')) {
+                shift = 1;
+                col += shift;
+            } else if (!math_env(tree.current) &&substr.startsWith('==')) {
                 // Highlight text handling
                 if (tree.current.type() === 'highlight' && tree.current.begin_token?.value === '==') {
                     tree.exitScope('highlight', '==', [row, col]);
                 } else {
                     tree.enterScope('highlight', '==', [row, col]);
                 }
-                col += 2;
-            } else if (substr.startsWith('^')) {
+                shift = 2;
+                col += shift;
+            } else if (!math_env(tree.current) && substr.startsWith('^')) {
                 // Superscript text handling
                 if (tree.current.type() === 'superscript' && tree.current.begin_token?.value === '^') {
                     tree.exitScope('superscript', '^', [row, col]);
                 } else {
                     tree.enterScope('superscript', '^', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             
             } else if (substr.startsWith('$')) {
                 if ( tree.current.type() === 'inline_math') {
@@ -260,11 +276,13 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 } else {
                     tree.enterScope('inline_math', '$', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             } else if (substr.startsWith('\\begin{')) {
                 const block_type = substr.substring(7).split('}')[0];
                 tree.enterScope('environment', block_type, [row, col]);
-                col += `\\begin{${block_type}}`.length;
+                shift = `\\begin{${block_type}}`.length;
+                col += shift;
             } else if (substr.startsWith('\\end{')) {
                 const block_type = substr.substring(5).split('}')[0];
                 if (!(tree.current == tree.root) && tree.type() === 'environment') {
@@ -274,44 +292,61 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                     // 不匹配的结束标签
                     throw new Error("Unmatched \\end{" + block_type + "} at" + [row, col]);
                 }
-                col += `\\end{${block_type}}`.length;
+                shift = `\\end{${block_type}}`.length;
+                col += shift;
             } else if (substr.match(/^\\(\w+)\{/)) {
                 const match = substr.match(/^\\(\w+)\{/);
+                console.log(`Command match w/ brace: ${match}`);
                 if (match) {
                     tree.enterScope('command', match[1], [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
+                }
+            } else if (substr.match(/^\\(\w+)/)) {
+                const match = substr.match(/^\\(\w+)/);
+                console.log(`Command match w/o brace: ${match}`);
+                if (match) {
+                    tree.addContent(new Token('command', match[0], [row, col]));
+                    shift = match[0].length;
+                    col += shift;
                 }
             } else if (substr.startsWith('\\left')){
                 const match = substr.match(/^\\left(\\?[\{\|\.\(<]|\\langle)/);
                 if (match) {
                     const bracketType = match[1];
                     tree.enterScope('LRBraces', bracketType, [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             } else if (substr.startsWith('\\right')){
                 const match = substr.match(/^\\right(\\?[\}\|\.\)>]|\\rangle)/);
                 if (match) {
                     const bracketType = match[1];
                     tree.exitScope('LRBraces', bracketType, [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             } else if (substr.match(/^\\(\w+)/)) {
                 const match = substr.match(/^\\(\w+)/);
                 if (match) {
                     tree.addContent(new Token('command', match[0], [row, col]));
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             } else if (substr.startsWith('{')) {
                 tree.enterScope('group', '{', [row, col]);
-                col += 1;
+                shift = 1;
+                col += shift;
             } else if (substr.startsWith('}')) {
                 if (tree.current != tree.root) {
                     tree.exitScope(tree.current.type(), "}", [row, col]);
                 } else {
                     throw new Error("Unmatched } at" + [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             } else {
+                console.log('Processing text content');
                 // 普通文本内容
                 let textStart = col;
                 while (true) {
@@ -325,12 +360,19 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                     }
                     if (match_) break;
                     if (early_stop && pos !== null && (row > pos[0] || (col >= pos[1] && row === pos[0]))) break;
-                    col += 1;
+                    
+                    shift = 1;
+                    col += shift;
                 }
                 if (col > textStart) {
                     const text = line.substring(textStart, col);
                     tree.addContent(new Token('text', text, [row, textStart]));
                 }
+            }
+            if(shift === 0) {
+                // 防止死循环
+                console.error(`No progress at row ${row}, col ${col}. Substring: '${substr}'`);
+                throw new Error("Parser is stuck at row " + row + ", col " + col);
             }
         }
         tree.addContent(new Token('newline', '\n', [row, line.length]));
@@ -403,7 +445,7 @@ function ToString(node: ASTNode | Token, option?: FilterOptions): string {
         switch (node.type()) {
             case 'environment':
                 if(option?.zhihu){
-                    var end_val:string = node.end_token!.value;
+                    var end_val:string = node.end_token ? node.end_token.value : node.begin_token?.value || '';
                     end_val = ['End','end'].includes(end_val.substring(0, 4)) ? end_val : 'End ' + node.begin_token!.value;
                     return zhihu_tex(`\\fbox{${node.begin_token?.value}}`) + 
                             node.content.map(child => ToString(child,option)).join('') + 
@@ -616,11 +658,11 @@ function filter_before(md: string, options?: FilterOptions): string {
     var envNames:string[] = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
     envNames.forEach((str: string) => {
         replaceNode(res.tree, (node: ASTNode) => {
-            return node.type() === 'environment' && node.begin_token!.value.toLowerCase().startsWith(str.toLowerCase());
+            return node.type() === 'environment' && !!node.begin_token?.value && node.begin_token.value.toLowerCase().startsWith(str.toLowerCase());
         }, (node: ASTNode) => {
             const newNode = new ASTNode();
-            newNode.begin_token = new Token('environment', node.begin_token!.value, node.begin_token!.position);
-            newNode.end_token = new Token('environment', node.end_token!.value, node.end_token!.position);
+            newNode.begin_token = new Token('environment', node.begin_token ? node.begin_token.value : '', node.begin_token ? node.begin_token.position : [0, 0]);
+            newNode.end_token = new Token('environment', node.end_token ? node.end_token.value : '', node.end_token ? node.end_token.position : [0, 0]);
             node.content.forEach(child => {
                 newNode.addContent(child);
             });
@@ -638,11 +680,11 @@ function filter_after(html: string): string {
     return html;
 }
 
-import { readFileSync, writeFileSync } from "fs";
+// import { readFileSync, writeFileSync } from "fs";
 // 测试代码
-const str: string = readFileSync('temp/test.md', 'utf8');
-const out = filter_before(str, {zhihu: true});
-writeFileSync('temp/test.html', out);
+// const str: string = readFileSync('temp/test.md', 'utf8');
+// const out = filter_before(str, {zhihu: true});
+// writeFileSync('temp/test.html', out);
 
 
 module.exports = { filter_before, filter_after };

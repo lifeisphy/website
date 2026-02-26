@@ -46,6 +46,6 @@ tag_options = {
 }
 update_options = {
     do_update: true,
-    period: 30,
+    period: 100,
 }
 module.exports = { options, default_index, katex_macros, filter_options, tag_options, update_options };

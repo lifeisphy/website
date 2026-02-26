@@ -9,6 +9,7 @@ const fontSizeMinusButton = document.getElementById('fontsize-minus');
 const toolbarButton = document.getElementById('toolbar-button');
 const toolbar = document.getElementById('toolbar');
 const changePicButton = document.getElementById('bgpicChangeButton');
+const switchCssButton = document.getElementById('switch-css-button');
 
 let isPlaying = false;
 var bgm_idx = 0;
@@ -34,6 +35,25 @@ function fontsize_plus() {
 function fontsize_minus() {
   const currentSize = parseFloat(window.getComputedStyle(content).fontSize);
   content.style.fontSize = (currentSize - 2) + 'px';
+}
+function updateCssSwitchButtonText() {
+  if (!switchCssButton) return;
+  const link = document.querySelector('link[data-switchable-css="true"]');
+  if (!link) return;
+  const href = link.getAttribute('href') || '';
+  switchCssButton.textContent = href.endsWith('/css/light.css') ? 'Use dark.css' : 'Use light.css';
+}
+function toggleCssFile() {
+  const links = document.querySelectorAll('link[data-switchable-css="true"]');
+  if (!links.length) return;
+
+  links.forEach((link) => {
+    const href = link.getAttribute('href') || '';
+    const nextHref = href.endsWith('/css/light.css') ? '/css/dark.css' : '/css/light.css';
+    link.setAttribute('href', nextHref);
+  });
+
+  updateCssSwitchButtonText();
 }
 function roll_bgm() {
   // randomly select a BGM from the list
@@ -83,6 +103,14 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href= url.pathname + '?slides=true';
     }
   });
+  if (switchCssButton) {
+    updateCssSwitchButtonText();
+    switchCssButton.addEventListener('click', toggleCssFile);
+  }
+  const is_darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if(is_darkMode) {
+    toggleCssFile();
+  }
 });
 
 

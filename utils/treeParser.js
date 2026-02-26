@@ -1,4 +1,4 @@
-
+let DEBUG = false;
 function get_min_element(beginSet,begin_indices){
     var min = 10000000;
     var label = undefined;
@@ -17,9 +17,9 @@ function get_min_element(beginSet,begin_indices){
 function genTree(str ,beginSet, end, lvl,NextMove){
     const tree =[];
     let pos = 0;
-    console.log(`str: ${str}, strSLC:${str.slice(pos)}, beginSet: ${beginSet}, end: ${end} `);
+    if (DEBUG) console.log(`str: ${str}, strSLC:${str.slice(pos)}, beginSet: ${beginSet}, end: ${end} `);
     while(pos < str.length){
-        console.log(`pos: ${pos} lvl:${lvl} ${str.slice(pos)}`);
+        if (DEBUG) console.log(`pos: ${pos} lvl:${lvl} ${str.slice(pos)}`);
         // get minimum index of beginSet. If the same, then use the longest match.
         res = []
         for(var i = 0; i < beginSet.length; i++){
@@ -41,7 +41,7 @@ function genTree(str ,beginSet, end, lvl,NextMove){
                 }
             }
         }
-        console.log(res);
+        if (DEBUG) console.log(res);
         // choose the minimum start index(2) and if the same choose the maximum stop index(3).
 
         var begin_idx = -1;
@@ -67,7 +67,7 @@ function genTree(str ,beginSet, end, lvl,NextMove){
             endIdx = str.indexOf(end, pos);
         }
         // const endIdx = str.indexOf(end, pos);
-        console.log(`begin_idx: ${begin_idx}, label: ${label},end: ${end}, endIdx: ${endIdx}`);
+        if (DEBUG) console.log(`begin_idx: ${begin_idx}, label: ${label},end: ${end}, endIdx: ${endIdx}`);
         if(endIdx === -1 && begin_idx === -1){
             console.error('no end tag');
             process.exit(1);
@@ -88,19 +88,19 @@ function genTree(str ,beginSet, end, lvl,NextMove){
             // tree.push(str.slice(pos, begin_idx));
             var [ret, ends] = genTree(str.slice(begin_idx + label.length), beginSetNext, endNext, lvl+1);
             tree.push(ret);
-            console.log(`ret: ${ret}, ends: ${ends}`);
+            if (DEBUG) console.log(`ret: ${ret}, ends: ${ends}`);
             var endLabel = endLabelof(label); // corresponding end label to label
             pos = begin_idx + label.length + ends + endLabel.length;
         }else {
             if(endIdx > pos){
                 tree.push(str.slice(pos, endIdx));
             }
-            console.log(`str: ${str}strSLC: ${str.slice(pos, endIdx)},endIdx: ${endIdx}`);
-            console.log('\n\n\n');
+            if (DEBUG) console.log(`str: ${str}strSLC: ${str.slice(pos, endIdx)},endIdx: ${endIdx}`);
+            if (DEBUG) console.log('\n\n\n');
             return [tree, endIdx];
         }
 
-        console.log();
+        if (DEBUG) console.log();
     }
     return tree;
 }
@@ -136,4 +136,4 @@ function NextMove(beginSet, end, lvl, label){
 }
 var fs = require('fs');
 str = fs.readFileSync('temp/2.md', 'utf8');
-console.log(genTree_entry(str, NextMove));
+if (DEBUG) console.log(genTree_entry(str, NextMove));

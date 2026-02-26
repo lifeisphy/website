@@ -5,7 +5,7 @@ const options = require('./options.js').options;
 
 const notes = require('./notes.js');
 require('./utils/update.js');
-const { file_convert } = require('./utils/converter.js');
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(options.site_root, notes);
 
@@ -21,6 +21,7 @@ process.argv.forEach((arg, idx, arr) => {
     if (arg == '--convert' && arr[idx + 1]) {
         console.log('convert mode');
         var filename = arr[idx + 1];
+        const { file_convert } = require('./utils/converter.js');
         file_convert(filename);
         process.exit(0);
     }

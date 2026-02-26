@@ -104,8 +104,8 @@ html.reveal-full-page {
     position: relative;
     /* line-height: 1; */
     margin: 0;
-    background-color: #fff;
-    color: #000;
+    /* background-color: #fff;
+    color: #000; */
     --r-controls-spacing: 12px;
     --r-overlay-header-height: 40px;
     --r-overlay-margin: 0px;

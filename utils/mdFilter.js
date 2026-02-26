@@ -1,4 +1,3 @@
-"use strict";
 // const options = require('../options.js').filter_options;
 var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
@@ -9,7 +8,6 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     }
     return to.concat(ar || Array.prototype.slice.call(from));
 };
-Object.defineProperty(exports, "__esModule", { value: true });
 var Token = /** @class */ (function () {
     function Token(type, value, position) {
         this.type = type; // Token type (e.g., 'NUMBER', 'PLUS', etc.)
@@ -76,6 +74,7 @@ var SyntaxTree = /** @class */ (function () {
         return this.current.type();
     };
     SyntaxTree.prototype.enterScope = function (typeOrToken, value, position) {
+        console.log("Entering scope ".concat(typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type, " with token ").concat(typeof typeOrToken === "string" ? value : typeOrToken.value));
         var node = new ASTNode();
         if (typeof typeOrToken === "string") {
             if (!value || !position) {
@@ -91,6 +90,7 @@ var SyntaxTree = /** @class */ (function () {
         return node;
     };
     SyntaxTree.prototype.exitScope = function (typeOrToken, value, position) {
+        console.log("Exiting scope ".concat(this.current.type(), " with token ").concat(typeOrToken instanceof Token ? typeOrToken.value : typeOrToken));
         if (this.current.parent) {
             if (typeof typeOrToken === "string") {
                 if (!value || !position) {
@@ -108,6 +108,7 @@ var SyntaxTree = /** @class */ (function () {
         }
     };
     SyntaxTree.prototype.addContent = function (token) {
+        console.log("Adding content to ".concat(this.current.type(), ": ").concat(token instanceof Token ? token.value : token.type()));
         this.current.addContent(token);
         return this.current;
     };
@@ -118,6 +119,7 @@ function build_syntax_tree(buf, pos) {
     if (pos === void 0) { pos = null; }
     var tree = new SyntaxTree();
     // const stack = new MyStack();
+    console.log('Building syntax tree...');
     var early_stop = (pos !== null);
     if (early_stop && pos !== null) {
         pos = __spreadArray([], pos, true);
@@ -129,6 +131,7 @@ function build_syntax_tree(buf, pos) {
         var line = buf[row];
         var col = 0;
         var _loop_1 = function () {
+            var shift = 0;
             if (early_stop && pos !== null) {
                 if (row > pos[0] || (col >= pos[1] && row === pos[0])) {
                     flag = true;
@@ -136,6 +139,7 @@ function build_syntax_tree(buf, pos) {
                 }
             }
             var substr = line.substring(col);
+            console.log("Processing line ".concat(row, ", col ").concat(col, ": '").concat(substr, "'"));
             if (substr.startsWith('$$')) {
                 if (tree.current.type() === 'display_math') {
                     tree.exitScope('display_math', '$$', [row, col]);
@@ -143,19 +147,24 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('display_math', '$$', [row, col]);
                 }
-                col += 2;
+                shift = 2;
+                col += shift;
             }
             else if (substr.startsWith('%') && math_env(tree.current)) {
                 var string = substr.split('\n')[0].split('$$')[0].split('$')[0];
                 tree.addContent(new Token('comment', string, [row, col]));
-                col += string.length + 1;
+                shift = string.length + 1;
+                col += shift;
             }
-            else if ([/\\\\/, /\\\}/, /\\\{/, /\\\%/].some(function (pattern) { return pattern.test(substr); })) {
+            else if ([/^\\[\\{}%, $]/].some(function (pattern) { return pattern.test(substr); })) {
+                console.log('Escape sequence match');
                 tree.addContent(new Token('escape', substr.substring(0, 2), [row, col]));
-                col += 2;
+                shift = 2;
+                col += shift;
             }
-            else if (substr.match(/(!?)\[(.*)\]\((.*)\)/)) {
-                var match = substr.match(/(!?)\[(.*)\]\((.*)\)/);
+            else if (substr.match(/^(!?)\[(.*?)\]\((.*?)\)/)) {
+                var match = substr.match(/^(!?)\[(.*?)\]\((.*?)\)/);
+                console.log("Link/Image match: ".concat(match));
                 if (match) {
                     var fullMatch = match[0];
                     var excl = match[1];
@@ -165,7 +174,8 @@ function build_syntax_tree(buf, pos) {
                     tok.desc = description;
                     tok.url = url;
                     tree.addContent(tok);
-                    col += fullMatch.length;
+                    shift = fullMatch.length;
+                    col += shift;
                 }
             }
             else if (substr.match(/^\$\\fcolorbox\{(.*?)\}\{(.*?)\}\{(.*?)\}\$/)) {
@@ -179,10 +189,11 @@ function build_syntax_tree(buf, pos) {
                     else {
                         tree.enterScope('environment', name_1, [row, col]);
                     }
-                    col += fullMatch.length;
+                    shift = fullMatch.length;
+                    col += shift;
                 }
             }
-            else if (substr.startsWith('**')) {
+            else if (!math_env(tree.current) && substr.startsWith('**')) {
                 // Bold text handling
                 if (tree.current.type() === 'bold' && ((_a = tree.current.begin_token) === null || _a === void 0 ? void 0 : _a.value) === '**') {
                     tree.exitScope('bold', '**', [row, col]);
@@ -190,9 +201,10 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('bold', '**', [row, col]);
                 }
-                col += 2;
+                shift = 2;
+                col += shift;
             }
-            else if (substr.startsWith('*')) {
+            else if (!math_env(tree.current) && substr.startsWith('*')) {
                 // Italic text handling
                 if (tree.current.type() === 'italic' && ((_b = tree.current.begin_token) === null || _b === void 0 ? void 0 : _b.value) === '*') {
                     tree.exitScope('italic', '*', [row, col]);
@@ -200,9 +212,10 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('italic', '*', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             }
-            else if (substr.startsWith('~~')) {
+            else if (!math_env(tree.current) && substr.startsWith('~~')) {
                 // Strikethrough text handling
                 if (tree.current.type() === 'strikethrough' && ((_c = tree.current.begin_token) === null || _c === void 0 ? void 0 : _c.value) === '~~') {
                     tree.exitScope('strikethrough', '~~', [row, col]);
@@ -210,9 +223,10 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('strikethrough', '~~', [row, col]);
                 }
-                col += 2;
+                shift = 2;
+                col += shift;
             }
-            else if (substr.startsWith('~')) {
+            else if (!math_env(tree.current) && substr.startsWith('~')) {
                 // Subscript text handling
                 if (tree.current.type() === 'subscript' && ((_d = tree.current.begin_token) === null || _d === void 0 ? void 0 : _d.value) === '~') {
                     tree.exitScope('subscript', '~', [row, col]);
@@ -220,9 +234,10 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('subscript', '~', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             }
-            else if (substr.startsWith('==')) {
+            else if (!math_env(tree.current) && substr.startsWith('==')) {
                 // Highlight text handling
                 if (tree.current.type() === 'highlight' && ((_e = tree.current.begin_token) === null || _e === void 0 ? void 0 : _e.value) === '==') {
                     tree.exitScope('highlight', '==', [row, col]);
@@ -230,9 +245,10 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('highlight', '==', [row, col]);
                 }
-                col += 2;
+                shift = 2;
+                col += shift;
             }
-            else if (substr.startsWith('^')) {
+            else if (!math_env(tree.current) && substr.startsWith('^')) {
                 // Superscript text handling
                 if (tree.current.type() === 'superscript' && ((_f = tree.current.begin_token) === null || _f === void 0 ? void 0 : _f.value) === '^') {
                     tree.exitScope('superscript', '^', [row, col]);
@@ -240,7 +256,8 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('superscript', '^', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             }
             else if (substr.startsWith('$')) {
                 if (tree.current.type() === 'inline_math') {
@@ -249,12 +266,14 @@ function build_syntax_tree(buf, pos) {
                 else {
                     tree.enterScope('inline_math', '$', [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             }
             else if (substr.startsWith('\\begin{')) {
                 var block_type = substr.substring(7).split('}')[0];
                 tree.enterScope('environment', block_type, [row, col]);
-                col += "\\begin{".concat(block_type, "}").length;
+                shift = "\\begin{".concat(block_type, "}").length;
+                col += shift;
             }
             else if (substr.startsWith('\\end{')) {
                 var block_type = substr.substring(5).split('}')[0];
@@ -266,13 +285,25 @@ function build_syntax_tree(buf, pos) {
                     // 不匹配的结束标签
                     throw new Error("Unmatched \\end{" + block_type + "} at" + [row, col]);
                 }
-                col += "\\end{".concat(block_type, "}").length;
+                shift = "\\end{".concat(block_type, "}").length;
+                col += shift;
             }
             else if (substr.match(/^\\(\w+)\{/)) {
                 var match = substr.match(/^\\(\w+)\{/);
+                console.log("Command match w/ brace: ".concat(match));
                 if (match) {
                     tree.enterScope('command', match[1], [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
+                }
+            }
+            else if (substr.match(/^\\(\w+)/)) {
+                var match = substr.match(/^\\(\w+)/);
+                console.log("Command match w/o brace: ".concat(match));
+                if (match) {
+                    tree.addContent(new Token('command', match[0], [row, col]));
+                    shift = match[0].length;
+                    col += shift;
                 }
             }
             else if (substr.startsWith('\\left')) {
@@ -280,7 +311,8 @@ function build_syntax_tree(buf, pos) {
                 if (match) {
                     var bracketType = match[1];
                     tree.enterScope('LRBraces', bracketType, [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             }
             else if (substr.startsWith('\\right')) {
@@ -288,19 +320,22 @@ function build_syntax_tree(buf, pos) {
                 if (match) {
                     var bracketType = match[1];
                     tree.exitScope('LRBraces', bracketType, [row, col]);
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             }
             else if (substr.match(/^\\(\w+)/)) {
                 var match = substr.match(/^\\(\w+)/);
                 if (match) {
                     tree.addContent(new Token('command', match[0], [row, col]));
-                    col += match[0].length;
+                    shift = match[0].length;
+                    col += shift;
                 }
             }
             else if (substr.startsWith('{')) {
                 tree.enterScope('group', '{', [row, col]);
-                col += 1;
+                shift = 1;
+                col += shift;
             }
             else if (substr.startsWith('}')) {
                 if (tree.current != tree.root) {
@@ -309,9 +344,11 @@ function build_syntax_tree(buf, pos) {
                 else {
                     throw new Error("Unmatched } at" + [row, col]);
                 }
-                col += 1;
+                shift = 1;
+                col += shift;
             }
             else {
+                console.log('Processing text content');
                 // 普通文本内容
                 var textStart = col;
                 while (true) {
@@ -329,12 +366,18 @@ function build_syntax_tree(buf, pos) {
                         break;
                     if (early_stop && pos !== null && (row > pos[0] || (col >= pos[1] && row === pos[0])))
                         break;
-                    col += 1;
+                    shift = 1;
+                    col += shift;
                 }
                 if (col > textStart) {
                     var text = line.substring(textStart, col);
                     tree.addContent(new Token('text', text, [row, textStart]));
                 }
+            }
+            if (shift === 0) {
+                // 防止死循环
+                console.error("No progress at row ".concat(row, ", col ").concat(col, ". Substring: '").concat(substr, "'"));
+                throw new Error("Parser is stuck at row " + row + ", col " + col);
             }
         };
         var tok, match_, match_;
@@ -389,7 +432,7 @@ function zhihu_tex(tex) {
     return "<img src=\"https://www.zhihu.com/equation?tex=".concat(encodeURIComponent(tex), "\" alt=\"[\u516C\u5F0F]\" eeimg=\"1\" loading=\"lazy\" data-formula=\"").concat(tex, "\">");
 }
 function ToString(node, option) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     if (node instanceof Token) {
         switch (node.type) {
             case 'image':
@@ -420,14 +463,14 @@ function ToString(node, option) {
         switch (node.type()) {
             case 'environment':
                 if (option === null || option === void 0 ? void 0 : option.zhihu) {
-                    var end_val = node.end_token.value;
+                    var end_val = node.end_token ? node.end_token.value : ((_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.value) || '';
                     end_val = ['End', 'end'].includes(end_val.substring(0, 4)) ? end_val : 'End ' + node.begin_token.value;
-                    return zhihu_tex("\\fbox{".concat((_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.value, "}")) +
+                    return zhihu_tex("\\fbox{".concat((_b = node.begin_token) === null || _b === void 0 ? void 0 : _b.value, "}")) +
                         node.content.map(function (child) { return ToString(child, option); }).join('') +
                         zhihu_tex("\\fbox{".concat(end_val, "}"));
                 }
                 else
-                    return "\\begin{".concat((_b = node.begin_token) === null || _b === void 0 ? void 0 : _b.value, "}").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\end{").concat((_c = node.end_token) === null || _c === void 0 ? void 0 : _c.value, "}");
+                    return "\\begin{".concat((_c = node.begin_token) === null || _c === void 0 ? void 0 : _c.value, "}").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\end{").concat((_d = node.end_token) === null || _d === void 0 ? void 0 : _d.value, "}");
             case 'inline_math':
                 var content = node.content.map(function (child) { return ToString(child, { zhihu: false }); });
                 var tex = content.join('');
@@ -448,13 +491,13 @@ function ToString(node, option) {
                     return "$$".concat(tex, "$$");
                 }
             case 'command':
-                return "\\".concat((_d = node.begin_token) === null || _d === void 0 ? void 0 : _d.value, "{").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
+                return "\\".concat((_e = node.begin_token) === null || _e === void 0 ? void 0 : _e.value, "{").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'group':
                 return "{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'LRBraces':
-                return "\\left".concat((_e = node.begin_token) === null || _e === void 0 ? void 0 : _e.value).concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\right").concat((_f = node.end_token) === null || _f === void 0 ? void 0 : _f.value);
+                return "\\left".concat((_f = node.begin_token) === null || _f === void 0 ? void 0 : _f.value).concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\right").concat((_g = node.end_token) === null || _g === void 0 ? void 0 : _g.value);
             case "custom":
-                return "".concat((_g = node.begin_token) === null || _g === void 0 ? void 0 : _g.value).concat(node.content.map(function (child) { return ToString(child, option); }).join('')).concat((_h = node.end_token) === null || _h === void 0 ? void 0 : _h.value);
+                return "".concat((_h = node.begin_token) === null || _h === void 0 ? void 0 : _h.value).concat(node.content.map(function (child) { return ToString(child, option); }).join('')).concat((_j = node.end_token) === null || _j === void 0 ? void 0 : _j.value);
             case 'root':
                 return node.content.map(function (child) { return ToString(child, option); }).join('');
             case 'bold':
@@ -632,11 +675,12 @@ function filter_before(md, options) {
     var envNames = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
     envNames.forEach(function (str) {
         replaceNode(res.tree, function (node) {
-            return node.type() === 'environment' && node.begin_token.value.toLowerCase().startsWith(str.toLowerCase());
+            var _a;
+            return node.type() === 'environment' && !!((_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.value) && node.begin_token.value.toLowerCase().startsWith(str.toLowerCase());
         }, function (node) {
             var newNode = new ASTNode();
-            newNode.begin_token = new Token('environment', node.begin_token.value, node.begin_token.position);
-            newNode.end_token = new Token('environment', node.end_token.value, node.end_token.position);
+            newNode.begin_token = new Token('environment', node.begin_token ? node.begin_token.value : '', node.begin_token ? node.begin_token.position : [0, 0]);
+            newNode.end_token = new Token('environment', node.end_token ? node.end_token.value : '', node.end_token ? node.end_token.position : [0, 0]);
             node.content.forEach(function (child) {
                 newNode.addContent(child);
             });
@@ -651,9 +695,9 @@ function filter_after(html) {
     // 处理html文件, after converting to html
     return html;
 }
-var fs_1 = require("fs");
+// import { readFileSync, writeFileSync } from "fs";
 // 测试代码
-var str = (0, fs_1.readFileSync)('temp/test.md', 'utf8');
-var out = filter_before(str, { zhihu: true });
-(0, fs_1.writeFileSync)('temp/test.html', out);
+// const str: string = readFileSync('temp/test.md', 'utf8');
+// const out = filter_before(str, {zhihu: true});
+// writeFileSync('temp/test.html', out);
 module.exports = { filter_before: filter_before, filter_after: filter_after };

@@ -3,12 +3,13 @@ const { marked } = require('marked');
 const path = require('path');
 const markedKatex = require("marked-katex-extension");
 const express = require("express");
-const {inlineKatex, blockKatex} = require("./utils/katex_ext.ts");
+const {inlineKatex, blockKatex} = require("./utils/marked_katex_ext.ts");
 var files = require("./utils/files.js");
 const ejs = require("ejs");
 const matter = require('gray-matter');
 const { options, default_index, katex_macros, tag_options } = require("./options.js");
 const {BlockExtensionGenerator, theoremBlockExtension} = require("./utils/block_ext.ts");
+const { renderMdxToHtml } = require('./utils/mdx.js');
 // Serve static files (CSS, JS, etc.)
 // 读取文件树为json备用
 // 打开template备用
@@ -74,7 +75,7 @@ function parseRequest(req) {
     };
 }
 
-var handler = function (req, res) {
+var handler = async function (req, res) {
     const Info = parseRequest(req);
     // console.log(Info);
     var fs_path = path.join(options.md_base, Info['pathname']);
@@ -130,7 +131,7 @@ var handler = function (req, res) {
         }
     }
     if(fs_path){
-        if (Info['ext'] && Info['ext'] != '.md') {
+        if (Info['ext'] && Info['ext'] != '.md' && Info['ext'] != '.mdx') {
             // serve static file directly.
             if(!fs.existsSync(fs_path)){
                 res.status(404).send('File Not Found: ' + fs_path);
@@ -146,21 +147,34 @@ var handler = function (req, res) {
         } 
         opts.has_md = true;
         try{
-            var data = fs.readFileSync(fs_path, 'utf8');
+            var markdownFileContent = fs.readFileSync(fs_path, 'utf8');
         } catch (err) {
             res.status(404).send('File Not Found: ' + fs_path);
             return;
         }
         // process markdown content
-        var Results = matter(data);
-        data = Results.content; // get the content of the markdown file
-        data = filter_before(data); // execute filter to the file
-        var htmlRawContent = marked(data);
-        htmlRawContent = filter_after(htmlRawContent); // execute filter to the file
+        var Results = matter(markdownFileContent);
+        data = Results.data; // get the metadata of the markdown file
+        content = Results.content; // get the content of the markdown file
+        
+        let htmlRawContent;
+        if (Info['ext'] === '.mdx') {
+            try {
+                htmlRawContent = await renderMdxToHtml(content, fs_path);        
+            } catch (err) {
+                console.error('Error rendering MDX:', err);
+                res.status(500).send('Error rendering MDX file');
+                return;
+            }
+        } else {
+            content = filter_before(content); // execute filter to the file
+            htmlRawContent = marked(content);
+            htmlRawContent = filter_after(htmlRawContent); // execute filter to the file
+        }
         
         // look up the corresponding entry in file_tree
         var ent = files.findInFileTree(global.file_tree, (element) => {
-        return element.fs_path === fs_path;
+            return element.fs_path === fs_path;
         });
         // console.log(ent);
         var { comment_exists, get_comments, get_comments_count } = require("./utils/comments.js");
@@ -169,14 +183,14 @@ var handler = function (req, res) {
             return;
         }
         opts.postPath = ent.site_path;
-        opts.show_pageupdown_button = Results.data.weight !== undefined;
+        opts.show_pageupdown_button = data.weight !== undefined;
         opts.pageup = ent.pageup;
         opts.pagedown = ent.pagedown;
         opts.show_header = false;
         opts.show_footer = false;
         opts.show_time = true;
         opts.time = getTime(fs_path);
-        opts.tags = Results.data.tags || [];
+        opts.tags = data.tags || [];
         opts.tagsurl = path.join(options.site_root, 'tags');
         opts.content = htmlRawContent;
         opts.allow_comments = options.allow_comments;
@@ -233,7 +247,10 @@ router.get('/tags/:tag', (req, res) => {
     
 });
 router.get('/captcha', (req, res) => {
-    const captcha =  svgCaptcha.create();
+    const captcha =  svgCaptcha.create({
+        noise: 3,
+        color: true,
+    });
     req.session.captcha = captcha.text;
     res.type('svg');
     res.status(200).send(captcha.data);
