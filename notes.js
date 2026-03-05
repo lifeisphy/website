@@ -55,7 +55,8 @@ function parseRequest(req) {
     const slides = req.query.slides === 'true'; // 是否为幻灯片请求
     const get_comment = req.query.get_comment === 'true'; // 是否为获取评论请求
     
-    const comment_start = req.query.comment_start ? parseInt(req.query.comment_start) : 0; // 评论起始位置
+    const parsedCommentStart = req.query.comment_start ? parseInt(req.query.comment_start, 10) : 0;
+    const comment_start = Number.isFinite(parsedCommentStart) && parsedCommentStart > 0 ? parsedCommentStart : 0; // 评论起始位置
     // string is a path if it ends with a /, or the last part do not contain a dot
     // something like /a/b/c/, or /a/b/c
     const comment_post_path = get_comment ? req.query.postPath : undefined; // 评论的文章路径
@@ -167,8 +168,14 @@ var handler = async function (req, res) {
                 return;
             }
         } else {
-            content = filter_before(content); // execute filter to the file
+            // console.log('Original markdown content:', content);
+            // content = filter_before(content,{
+            //     type: 'md',
+            // }); // execute filter to the file
+            // console.log('Filtered markdown content:', content);
+
             htmlRawContent = marked(content);
+            // console.log('Generated HTML content:', htmlRawContent);
             htmlRawContent = filter_after(htmlRawContent); // execute filter to the file
         }
         
@@ -179,6 +186,10 @@ var handler = async function (req, res) {
         // console.log(ent);
         var { comment_exists, get_comments, get_comments_count } = require("./utils/comments.js");
         if(Info['get_comment']) {
+            if(!Info['comment_post_path'] || !ensure_post_exists(Info['comment_post_path'])) {
+                res.status(400).json([]);
+                return;
+            }
             res.status(200).json(get_comments(Info['comment_post_path'],Info['comment_start'], options.max_comment_limit_per_page));
             return;
         }
@@ -209,7 +220,6 @@ var handler = async function (req, res) {
         return;
     });
 };
-
 router.get('/tags/:tag', (req, res) => {
     const Info = parseRequest(req);
     const tag = req.params.tag;
@@ -255,22 +265,18 @@ router.get('/captcha', (req, res) => {
     res.type('svg');
     res.status(200).send(captcha.data);
 });
-
 router.get('/', handler);
 router.get('/*pathlist', handler);
-
-
-
 router.post('/comments', (req, res) => {
     const userCaptcha = req.body.captcha || undefined;
     if(userCaptcha !== req.session.captcha) {
         res.status(400).send('Captcha error');
         return;
     }
-    const postPath = req.body.postPath || undefined;
-    const type = req.body.type || 'plain'; // 默认为 plain
-    const name = req.body.name || undefined;
-    const content = req.body.content || undefined;
+    const postPath = typeof req.body.postPath === 'string' ? req.body.postPath.trim() : undefined;
+    const type = req.body.type === 'markdown' ? 'markdown' : 'plain'; // 默认为 plain
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : undefined;
+    const content = typeof req.body.content === 'string' ? req.body.content.trim() : undefined;
     if(!postPath || !content || !name) {
         res.status(400).send('Post path, name and content are required.');
         return;
@@ -290,7 +296,11 @@ router.post('/comments', (req, res) => {
         content: content,
         time: new Date().toISOString(),
     };
-    add_comment(comment, postPath);
+    const added = add_comment(comment, postPath);
+    if(!added) {
+        res.status(400).send('Invalid post path.');
+        return;
+    }
     res.redirect(postPath);
 });
 // Home page route

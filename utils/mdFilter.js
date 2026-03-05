@@ -1,3 +1,4 @@
+"use strict";
 // const options = require('../options.js').filter_options;
 var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
@@ -8,6 +9,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     }
     return to.concat(ar || Array.prototype.slice.call(from));
 };
+Object.defineProperty(exports, "__esModule", { value: true });
+var envNames = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
 var Token = /** @class */ (function () {
     function Token(type, value, position) {
         this.type = type; // Token type (e.g., 'NUMBER', 'PLUS', etc.)
@@ -65,6 +68,7 @@ var ASTNode = /** @class */ (function () {
     };
     return ASTNode;
 }());
+var DEBUG = false;
 var SyntaxTree = /** @class */ (function () {
     function SyntaxTree() {
         this.root = new ASTNode();
@@ -74,7 +78,9 @@ var SyntaxTree = /** @class */ (function () {
         return this.current.type();
     };
     SyntaxTree.prototype.enterScope = function (typeOrToken, value, position) {
-        console.log("Entering scope ".concat(typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type, " with token ").concat(typeof typeOrToken === "string" ? value : typeOrToken.value));
+        if (DEBUG) {
+            console.log("Entering scope ".concat(typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type, " with token ").concat(typeof typeOrToken === "string" ? value : typeOrToken.value));
+        }
         var node = new ASTNode();
         if (typeof typeOrToken === "string") {
             if (!value || !position) {
@@ -90,7 +96,9 @@ var SyntaxTree = /** @class */ (function () {
         return node;
     };
     SyntaxTree.prototype.exitScope = function (typeOrToken, value, position) {
-        console.log("Exiting scope ".concat(this.current.type(), " with token ").concat(typeOrToken instanceof Token ? typeOrToken.value : typeOrToken));
+        if (DEBUG) {
+            console.log("Exiting scope ".concat(this.current.type(), " with token ").concat(typeof typeOrToken === "string" ? typeOrToken : typeOrToken.value));
+        }
         if (this.current.parent) {
             if (typeof typeOrToken === "string") {
                 if (!value || !position) {
@@ -108,7 +116,9 @@ var SyntaxTree = /** @class */ (function () {
         }
     };
     SyntaxTree.prototype.addContent = function (token) {
-        console.log("Adding content to ".concat(this.current.type(), ": ").concat(token instanceof Token ? token.value : token.type()));
+        if (DEBUG) {
+            console.log("Adding content to ".concat(this.current.type(), ": ").concat(token instanceof Token ? token.value : token.type()));
+        }
         this.current.addContent(token);
         return this.current;
     };
@@ -119,7 +129,9 @@ function build_syntax_tree(buf, pos) {
     if (pos === void 0) { pos = null; }
     var tree = new SyntaxTree();
     // const stack = new MyStack();
-    console.log('Building syntax tree...');
+    if (DEBUG) {
+        console.log('Building syntax tree...');
+    }
     var early_stop = (pos !== null);
     if (early_stop && pos !== null) {
         pos = __spreadArray([], pos, true);
@@ -139,7 +151,9 @@ function build_syntax_tree(buf, pos) {
                 }
             }
             var substr = line.substring(col);
-            console.log("Processing line ".concat(row, ", col ").concat(col, ": '").concat(substr, "'"));
+            if (DEBUG) {
+                console.log("Processing line ".concat(row, ", col ").concat(col, ": '").concat(substr, "'"));
+            }
             if (substr.startsWith('$$')) {
                 if (tree.current.type() === 'display_math') {
                     tree.exitScope('display_math', '$$', [row, col]);
@@ -157,14 +171,18 @@ function build_syntax_tree(buf, pos) {
                 col += shift;
             }
             else if ([/^\\[\\{}%, $]/].some(function (pattern) { return pattern.test(substr); })) {
-                console.log('Escape sequence match');
+                if (DEBUG) {
+                    console.log('Escape sequence match');
+                }
                 tree.addContent(new Token('escape', substr.substring(0, 2), [row, col]));
                 shift = 2;
                 col += shift;
             }
             else if (substr.match(/^(!?)\[(.*?)\]\((.*?)\)/)) {
                 var match = substr.match(/^(!?)\[(.*?)\]\((.*?)\)/);
-                console.log("Link/Image match: ".concat(match));
+                if (DEBUG) {
+                    console.log("Link/Image match: ".concat(match));
+                }
                 if (match) {
                     var fullMatch = match[0];
                     var excl = match[1];
@@ -290,7 +308,9 @@ function build_syntax_tree(buf, pos) {
             }
             else if (substr.match(/^\\(\w+)\{/)) {
                 var match = substr.match(/^\\(\w+)\{/);
-                console.log("Command match w/ brace: ".concat(match));
+                if (DEBUG) {
+                    console.log("Command match w/ brace: ".concat(match));
+                }
                 if (match) {
                     tree.enterScope('command', match[1], [row, col]);
                     shift = match[0].length;
@@ -299,7 +319,9 @@ function build_syntax_tree(buf, pos) {
             }
             else if (substr.match(/^\\(\w+)/)) {
                 var match = substr.match(/^\\(\w+)/);
-                console.log("Command match w/o brace: ".concat(match));
+                if (DEBUG) {
+                    console.log("Command match w/o brace: ".concat(match));
+                }
                 if (match) {
                     tree.addContent(new Token('command', match[0], [row, col]));
                     shift = match[0].length;
@@ -348,15 +370,21 @@ function build_syntax_tree(buf, pos) {
                 col += shift;
             }
             else {
-                console.log('Processing text content');
+                if (DEBUG) {
+                    console.log('Processing text content');
+                }
                 // 普通文本内容
                 var textStart = col;
                 while (true) {
-                    // console.log(`row: ${row}, col: ${col}, line[col]: '${line[col]}'`);
+                    if (DEBUG) {
+                        console.log("row: ".concat(row, ", col: ").concat(col, ", line[col]: '").concat(line[col], "'"));
+                    }
                     if (col >= line.length)
                         break;
                     if (math_env(tree.current)) {
-                        // console.log('math_env');
+                        if (DEBUG) {
+                            console.log('math_env');
+                        }
                         match_ = line.substring(col).match(/^[\$\\{}%]/);
                     }
                     else {
@@ -432,21 +460,33 @@ function zhihu_tex(tex) {
     return "<img src=\"https://www.zhihu.com/equation?tex=".concat(encodeURIComponent(tex), "\" alt=\"[\u516C\u5F0F]\" eeimg=\"1\" loading=\"lazy\" data-formula=\"").concat(tex, "\">");
 }
 function ToString(node, option) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    var _a, _b, _c, _d, _e, _f;
+    if (option === undefined) {
+        option = { type: 'md' };
+    }
     if (node instanceof Token) {
         switch (node.type) {
             case 'image':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "";
-                else
+                else if (option['type'] == 'md')
                     return "![".concat(node.desc, "](").concat(node.url, ")");
+                else if (option['type'] == 'tex')
+                    return "\\begin{figure}\n\\includegraphics{".concat(node.url, "}\n\\caption{").concat(node.desc, "}\n\\end{figure}");
             case 'link':
-                return "[".concat(node.desc, "](").concat(node.url, ")");
+                switch (option['type']) {
+                    case 'zhihu':
+                        return "<a href=\"".concat(node.url, "\" target=\"_blank\">").concat(node.desc, "</a>");
+                    case 'md':
+                        return "[".concat(node.desc, "](").concat(node.url, ")");
+                    case 'tex':
+                        return "\\href{".concat(node.url, "}{").concat(node.desc, "}");
+                }
             case 'escape':
             case 'text':
                 return node.value;
             case 'newline':
-                if (option === null || option === void 0 ? void 0 : option.zhihu) {
+                if (option['type'] == 'zhihu') {
                     return '<br>';
                 }
                 else {
@@ -462,19 +502,35 @@ function ToString(node, option) {
     else {
         switch (node.type()) {
             case 'environment':
-                if (option === null || option === void 0 ? void 0 : option.zhihu) {
-                    var end_val = node.end_token ? node.end_token.value : ((_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.value) || '';
-                    end_val = ['End', 'end'].includes(end_val.substring(0, 4)) ? end_val : 'End ' + node.begin_token.value;
-                    return zhihu_tex("\\fbox{".concat((_b = node.begin_token) === null || _b === void 0 ? void 0 : _b.value, "}")) +
-                        node.content.map(function (child) { return ToString(child, option); }).join('') +
-                        zhihu_tex("\\fbox{".concat(end_val, "}"));
+                var begin_val = node.begin_token ? node.begin_token.value : '';
+                var end_val = node.end_token ? node.end_token.value : ((_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.value) || '';
+                var envnames = envNames.map(function (name) { return name.toLowerCase(); });
+                if (envnames.includes(begin_val.toLowerCase())) {
+                    if (option['type'] == 'zhihu') {
+                        return zhihu_tex("\\fbox{".concat(begin_val, "}")) +
+                            node.content.map(function (child) { return ToString(child, option); }).join('') +
+                            zhihu_tex("\\fbox{".concat(end_val, "}"));
+                    }
+                    else if (option['type'] == 'md') {
+                        return "$\\fcolorbox{red}{white}{".concat(begin_val, "}$\n") +
+                            node.content.map(function (child) { return ToString(child, option); }).join('') +
+                            "\n$\\fcolorbox{red}{white}{".concat(end_val, "}$");
+                    }
+                    else if (option['type'] == 'tex') {
+                        return "\\begin{".concat(begin_val, "}\n") +
+                            node.content.map(function (child) { return ToString(child, option); }).join('') +
+                            "\n\\end{".concat(end_val, "}");
+                    }
                 }
-                else
-                    return "\\begin{".concat((_c = node.begin_token) === null || _c === void 0 ? void 0 : _c.value, "}").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\end{").concat((_d = node.end_token) === null || _d === void 0 ? void 0 : _d.value, "}");
+                else {
+                    return "\\begin{".concat(begin_val, "}\n") +
+                        node.content.map(function (child) { return ToString(child, option); }).join('') +
+                        "\n\\end{".concat(end_val, "}");
+                }
             case 'inline_math':
-                var content = node.content.map(function (child) { return ToString(child, { zhihu: false }); });
+                var content = node.content.map(function (child) { return ToString(child, { 'type': 'md' }); });
                 var tex = content.join('');
-                if (option === null || option === void 0 ? void 0 : option.zhihu) {
+                if (option['type'] == 'zhihu') {
                     return zhihu_tex(tex);
                 }
                 else {
@@ -482,54 +538,66 @@ function ToString(node, option) {
                     return "$".concat(tex, " $");
                 }
             case 'display_math':
-                var content = node.content.map(function (child) { return ToString(child, { zhihu: false }); });
+                var content = node.content.map(function (child) { return ToString(child, { 'type': 'md' }); });
                 var tex = content.join('');
-                if (option === null || option === void 0 ? void 0 : option.zhihu) {
+                if (option['type'] == 'zhihu') {
                     return "<p>".concat(zhihu_tex(tex), "</p>");
                 }
                 else {
                     return "$$".concat(tex, "$$");
                 }
             case 'command':
-                return "\\".concat((_e = node.begin_token) === null || _e === void 0 ? void 0 : _e.value, "{").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
+                return "\\".concat((_b = node.begin_token) === null || _b === void 0 ? void 0 : _b.value, "{").concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'group':
                 return "{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'LRBraces':
-                return "\\left".concat((_f = node.begin_token) === null || _f === void 0 ? void 0 : _f.value).concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\right").concat((_g = node.end_token) === null || _g === void 0 ? void 0 : _g.value);
+                return "\\left".concat((_c = node.begin_token) === null || _c === void 0 ? void 0 : _c.value).concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "\\right").concat((_d = node.end_token) === null || _d === void 0 ? void 0 : _d.value);
             case "custom":
-                return "".concat((_h = node.begin_token) === null || _h === void 0 ? void 0 : _h.value).concat(node.content.map(function (child) { return ToString(child, option); }).join('')).concat((_j = node.end_token) === null || _j === void 0 ? void 0 : _j.value);
+                return "".concat((_e = node.begin_token) === null || _e === void 0 ? void 0 : _e.value).concat(node.content.map(function (child) { return ToString(child, option); }).join('')).concat((_f = node.end_token) === null || _f === void 0 ? void 0 : _f.value);
             case 'root':
                 return node.content.map(function (child) { return ToString(child, option); }).join('');
             case 'bold':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<b>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</b>");
-                else
+                else if (option['type'] == 'md')
                     return "**".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "**");
+                else if (option['type'] == 'tex')
+                    return "\\textbf{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'italic':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<i>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</i>");
-                else
+                else if (option['type'] == 'md')
                     return "*".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "*");
+                else if (option['type'] == 'tex')
+                    return "\\textit{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'strikethrough':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<s>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</s>");
-                else
+                else if (option['type'] == 'md')
                     return "~~".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "~~");
+                else if (option['type'] == 'tex')
+                    return "\\sout{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'subscript':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<sub>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</sub>");
-                else
+                else if (option['type'] == 'md')
                     return "~".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "~");
+                else if (option['type'] == 'tex')
+                    return "\\textsubscript{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'superscript':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<sup>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</sup>");
-                else
+                else if (option['type'] == 'md')
                     return "^".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "^");
+                else if (option['type'] == 'tex')
+                    return "\\textsuperscript{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             case 'highlight':
-                if (option === null || option === void 0 ? void 0 : option.zhihu)
+                if (option['type'] == 'zhihu')
                     return "<mark>".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "</mark>");
-                else
+                else if (option['type'] == 'md')
                     return "==".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "==");
+                else if (option['type'] == 'tex')
+                    return "\\hl{".concat(node.content.map(function (child) { return ToString(child, option); }).join(''), "}");
             default:
                 throw new Error("Unhandled ASTNode type in ToString: ".concat(node.type()));
                 return '<unknown>';
@@ -623,6 +691,7 @@ function findNodes(root, nodeType) {
     return results;
 }
 function math_env(node) {
+    var _a, _b;
     // 简单实现，你可以根据需要扩展
     // var str: string[] = [];
     // while(node != null){
@@ -630,7 +699,9 @@ function math_env(node) {
     //         str.push(node.begin_token.type);
     //     node = node.parent!;
     // }
-    // console.log(str);
+    if (DEBUG) {
+        console.log({ nodeType: (_a = node.begin_token) === null || _a === void 0 ? void 0 : _a.type, nodeValue: (_b = node.begin_token) === null || _b === void 0 ? void 0 : _b.value, phase: 'math_env_start' });
+    }
     while (node != null) {
         if (node.begin_token) {
             if (node.begin_token.type === 'environment' && ['equation', 'align', 'math', 'display_math'].includes(node.begin_token.value.toLowerCase())) {
@@ -672,7 +743,6 @@ function filter_before(md, options) {
         });
         return newNode;
     });
-    var envNames = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
     envNames.forEach(function (str) {
         replaceNode(res.tree, function (node) {
             var _a;

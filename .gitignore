@@ -3,8 +3,10 @@ public/md/*
 public/audios/*
 public/pics/*
 public/comments/*
+public/*.md
 temp
 secret.js
+data/*
 # 忽略 node_modules 目录
 node_modules/
 

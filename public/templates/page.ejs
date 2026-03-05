@@ -12,6 +12,7 @@
   
   <script src="https://cdn.jsdelivr.net/npm/katex/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/js/main.js"></script>
   <script src="/js/comments.js"></script>
 </head>
 
@@ -19,6 +20,16 @@
   <%- include('sidebar') %>
   
   <div id="content">
+    <div id="page-top"></div>
+    <header id="page-header">
+      <nav class="page-nav" aria-label="Main navigation">
+        <a href="/" class="page-nav-link" data-partial="true">Home</a>
+        <a href="/about" class="page-nav-link" data-partial="true">About</a>
+        <a href="https://github.com/" class="page-nav-link">Github</a>
+        <a href="https://www.zhihu.com/" class="page-nav-link">Zhihu</a>
+      </nav>
+    </header>
+    <main id="page-main">
 <% } %>
   <% if (gen_toc) { %>
       <%- include('toc') %>
@@ -32,6 +43,18 @@
     <% } %>
   <% } %>
 <% if (full_page) { %>
+    </main>
+    <footer id="page-footer">
+      <div class="page-footer-top">
+        <span>Copyright © <%= new Date().getFullYear() %> My Notes</span>
+        <a href="#page-top" class="page-top-link">Back to top</a>
+      </div>
+      <div class="page-footer-links">
+        <a href="/" data-partial="true">Home</a>
+        <a href="/about" data-partial="true">About</a>
+        <a href="/test" data-partial="true">Test Page</a>
+      </div>
+    </footer>
   </div>
   <%- include('toolbar') %>
 </body>

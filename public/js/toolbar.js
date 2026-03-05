@@ -11,6 +11,9 @@ const toolbar = document.getElementById('toolbar');
 const changePicButton = document.getElementById('bgpicChangeButton');
 const switchCssButton = document.getElementById('switch-css-button');
 
+const is_darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+console.log('System dark mode:', is_darkMode);
+window.theme =  (is_darkMode ? 'dark' : 'light');
 let isPlaying = false;
 var bgm_idx = 0;
 function start_stop_bgm() {
@@ -38,22 +41,27 @@ function fontsize_minus() {
 }
 function updateCssSwitchButtonText() {
   if (!switchCssButton) return;
-  const link = document.querySelector('link[data-switchable-css="true"]');
-  if (!link) return;
-  const href = link.getAttribute('href') || '';
-  switchCssButton.textContent = href.endsWith('/css/light.css') ? 'Use dark.css' : 'Use light.css';
+  switchCssButton.textContent = window.theme === 'light' ? 'Use dark.css' : 'Use light.css';
 }
-function toggleCssFile() {
+
+function applyTheme(nextTheme) {
   const links = document.querySelectorAll('link[data-switchable-css="true"]');
   if (!links.length) return;
+  const normalizedTheme = nextTheme === 'dark' ? 'dark' : 'light';
+  window.theme = normalizedTheme;
 
+  const nextHref = normalizedTheme === 'dark' ? '/css/dark.css' : '/css/light.css';
   links.forEach((link) => {
-    const href = link.getAttribute('href') || '';
-    const nextHref = href.endsWith('/css/light.css') ? '/css/dark.css' : '/css/light.css';
     link.setAttribute('href', nextHref);
   });
 
   updateCssSwitchButtonText();
+}
+
+function toggleCssFile() {
+  const links = document.querySelectorAll('link[data-switchable-css="true"]');
+  if (!links.length) return;
+  applyTheme(window.theme === 'dark' ? 'light' : 'dark');
 }
 function roll_bgm() {
   // randomly select a BGM from the list
@@ -104,12 +112,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   if (switchCssButton) {
+    applyTheme(window.theme);
     updateCssSwitchButtonText();
     switchCssButton.addEventListener('click', toggleCssFile);
   }
   const is_darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  if(is_darkMode) {
-    toggleCssFile();
+  if (window.theme !== 'dark' && is_darkMode) {
+    applyTheme('dark');
   }
 });
 

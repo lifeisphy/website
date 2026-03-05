@@ -1,0 +1,72 @@
+@headerHeight: 30px;
+#page-header {
+  position: absolute;
+  top: 0;
+  height: @headerHeight;
+  z-index: 30;
+  background: @colors[background];
+  border-bottom: 1px solid @colors[primary];
+  padding: 8px 10px;
+}
+
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.page-nav-link {
+  display: inline-block;
+  background-color: @colors[primary];
+  color: @fontColors[primary];
+  border-radius: 6px;
+  padding: 4px 10px;
+  text-decoration: none;
+  line-height: 1.4;
+
+  &:hover {
+    background-color: @colors[brighter];
+  }
+}
+
+#page-main {
+  padding: @headerHeight 0 0 0;
+}
+
+#page-footer {
+  margin-top: 24px;
+  padding: 14px 10px 22px;
+  border-top: 1px solid @colors[primary];
+}
+
+.page-footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.page-top-link {
+  display: inline-block;
+  color: @fontColors[primary];
+  background: @colors[primary];
+  text-decoration: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+
+  &:hover {
+    background: @colors[brighter];
+  }
+}
+
+.page-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-footer-links a {
+  color: inherit;
+}

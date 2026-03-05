@@ -3,6 +3,7 @@ const {update_options} = require('../options.js');
 const { setInterval } = require('timers');
 var files = require('./files.js');
 var sources = require('./sources.js');
+const { syncArticleIndex } = require('./article_index.js');
 // 你要定时刷新的全局变量示例
 global.lastUpdateTime = Date.now();
 
@@ -12,6 +13,10 @@ function updateGlobals() {
     // 例如刷新bgmList、pictureList等
     sources.update();
     files.update();
+    const syncResult = syncArticleIndex();
+    if (!syncResult.success) {
+        console.error('[AutoUpdate] Article index sync failed:', syncResult.error);
+    }
     console.log('[AutoUpdate] Global variables updated at', new Date().toISOString());
 }
 if(update_options.do_update) {

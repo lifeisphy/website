@@ -8,6 +8,7 @@ options = {
     'toc_template': 'public/templates/toc.ejs',
     'slides_template': 'public/templates/slides.ejs',
     'comments_dir': 'public/comments',
+    'db_path': 'data/website.sqlite',
     'comments_template': 'public/templates/comments.ejs',
     HOST: 'localhost',
     PORT: 80,

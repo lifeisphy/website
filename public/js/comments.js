@@ -5,17 +5,37 @@ function addShowMoreLink(contentDiv) {
       showMore.className = 'show-more-link button';
       showMore.textContent = 'show more ...';
       showMore.href = 'javascript:void(0)';
-      showMore.addEventListener('click', function() {
-        if (contentDiv.classList.contains('expanded')) {
+      showMore.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (contentDiv.style.overflow === 'visible' || contentDiv.classList.contains('expanded')) {
           contentDiv.classList.remove('expanded');
+          contentDiv.style.overflow = 'hidden';
           showMore.textContent = 'show more ...';
         } else {
           contentDiv.classList.add('expanded');
+          contentDiv.style.overflow = 'visible';
           showMore.textContent = 'collapse';
         }
       });
       contentDiv.parentNode.appendChild(showMore);
     }
+}
+
+function toggleCommentOverflow(commentElement) {
+  const content = commentElement.querySelector('.comment-content');
+  if (!content) return;
+  const showMore = commentElement.querySelector('.show-more-link');
+  const expanded = content.style.overflow === 'visible' || content.classList.contains('expanded');
+  if (expanded) {
+    content.classList.remove('expanded');
+    content.style.overflow = 'hidden';
+    if (showMore) showMore.textContent = 'show more ...';
+  } else {
+    content.classList.add('expanded');
+    content.style.overflow = 'visible';
+    if (showMore) showMore.textContent = 'collapse';
+  }
 }
 function toLocalTime(isoString) {
   const date = new Date(isoString);
@@ -60,11 +80,12 @@ function updateCommentSection() {
   // var form= textarea.form;
   var preview = document.getElementById('markdown-preview');
   var typeRadios = document.querySelectorAll('input[name="type"]');
+  console.log(window.theme);
   var editor = CodeMirror.fromTextArea(textarea, {
     mode: 'markdown',
     lineNumbers: false,
     lineWrapping: true,
-    theme: 'monokai',
+    theme: window.theme === 'dark' ? 'monokai' : 'default',
     placeholder: 'Your comment'
   });
   textarea.style.display = '';
@@ -140,17 +161,33 @@ function renderComments(comments) {
   comments.forEach(comment => {
     const li = document.createElement('li');
     li.className = 'comment';
-    li.innerHTML = `
-      <div class="comment-header">
-        <span class="comment-author">${comment.name}</span>
-        <span class="comment-time" data-iso="${comment.time}"></span>
-      </div>
-      ${
-        comment.type === 'markdown'
-          ? `<div class="comment-content markdown-content" data-raw="${encodeURIComponent(comment.content)}"></div>`
-          : `<div class="comment-content plain-content">${comment.content}</div>`
-      }
-    `;
+    const header = document.createElement('div');
+    header.className = 'comment-header';
+
+    const author = document.createElement('span');
+    author.className = 'comment-author';
+    author.textContent = comment.name || '';
+
+    const time = document.createElement('span');
+    time.className = 'comment-time';
+    time.setAttribute('data-iso', comment.time || '');
+
+    header.appendChild(author);
+    header.appendChild(time);
+    li.appendChild(header);
+
+    if (comment.type === 'markdown') {
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'comment-content markdown-content';
+      contentDiv.setAttribute('data-raw', encodeURIComponent(comment.content || ''));
+      li.appendChild(contentDiv);
+    } else {
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'comment-content plain-content';
+      contentDiv.textContent = comment.content || '';
+      li.appendChild(contentDiv);
+    }
+
     list.appendChild(li);
   });
   // 渲染 markdown
@@ -158,6 +195,7 @@ function renderComments(comments) {
     const raw = decodeURIComponent(div.getAttribute('data-raw') || '');
     renderMarkdownWithMath(raw,div);
   });
+  // document.querySelectorAll('.comment-content').forEach(addShowMoreLink);
   // 时间本地化
   document.querySelectorAll('.comment-time[data-iso]').forEach(span => {
     const iso = span.getAttribute('data-iso');
@@ -178,4 +216,16 @@ document.addEventListener('DOMContentLoaded', function(){
   
   // 初始化加载第一页
   loadComments(0);
+});
+
+// click anywhere inside .comment (including child elements) to toggle overflow
+document.addEventListener('click', function(e) {
+  if (e.target.closest('.show-more-link')) {
+    return;
+  }
+  const commentElement = e.target.closest('.comment');
+  if (!commentElement) {
+    return;
+  }
+  toggleCommentOverflow(commentElement);
 });

@@ -5,7 +5,7 @@ const {marked} = require('marked');
 const options = require('../options.js').filter_options;
 // const open = require('open'); // 先注释掉
 
-function file_convert(filename) {
+function file_convert_zhihu(filename) {
     options.zhihu = true;
     if (!fs.existsSync(filename)){
         console.error('File does not exist:', filename);
@@ -18,4 +18,4 @@ function file_convert(filename) {
     fs.writeFileSync(filename + '.html', html, 'utf8'); // 同步写入文件
     console.log('file saved to "' + filename + '.html"');
 }
-module.exports = { file_convert };
+module.exports = { file_convert_zhihu };

@@ -40,8 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         })
         .then(data => {
-          // 更新 .content 区域
-          const contentDiv = document.querySelector('#content');
+          // 更新 page-main 区域
+          const contentDiv = document.querySelector('#page-main');
           if (data instanceof Blob) {
             const imageUrl = URL.createObjectURL(data);
             contentDiv.innerHTML = `<img src="${imageUrl}" alt="Image" style="max-width: 100%; height: auto;"/>`;
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (window.innerWidth < window.SpecifiedScreenWidth && !sidebar.classList.contains('collapsed')) {
             toggle();
           }
-          const content_Div = document.getElementById('content');
+          const content_Div = document.getElementById('page-main');
           if (content_Div) {
             const observer = new MutationObserver(() => {
               // 检查是否有 .comments-section

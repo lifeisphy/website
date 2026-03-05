@@ -1,7 +1,9 @@
 // const options = require('../options.js').filter_options;
 
+import { lstat } from "fs";
 
 
+var envNames:string[] = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
 type Position = [number, number];
 
 class Token {
@@ -81,7 +83,7 @@ class ASTNode {
     }
 
 }
-
+let DEBUG = false;
 class SyntaxTree {
     public root: ASTNode;
     public current: ASTNode;
@@ -97,7 +99,9 @@ class SyntaxTree {
     enterScope(token: Token): ASTNode;
 
     enterScope(typeOrToken: string | Token, value?: string, position?: Position): ASTNode {
-        console.log(`Entering scope ${typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type} with token ${typeof typeOrToken === "string" ? value : typeOrToken.value}`);
+        if(DEBUG){
+            console.log(`Entering scope ${typeof typeOrToken === "string" ? typeOrToken : typeOrToken.type} with token ${typeof typeOrToken === "string" ? value : typeOrToken.value}`);
+        }
         const node = new ASTNode();
         if (typeof typeOrToken === "string") {
             if(! value || !position) {
@@ -113,7 +117,9 @@ class SyntaxTree {
     }
 
     exitScope(typeOrToken: string | Token, value?:string, position?: Position): void {
-        console.log(`Exiting scope ${this.current.type()} with token ${typeOrToken instanceof Token ? typeOrToken.value : typeOrToken}`);
+        if(DEBUG){
+            console.log(`Exiting scope ${this.current.type()} with token ${typeof typeOrToken === "string" ? typeOrToken : typeOrToken.value}`);
+        }
         if (this.current.parent) {
             
             if(typeof typeOrToken === "string") {
@@ -130,7 +136,9 @@ class SyntaxTree {
         }
     }
     addContent(token: Token | ASTNode): ASTNode {
-        console.log(`Adding content to ${this.current.type()}: ${token instanceof Token ? token.value : token.type()}`);
+        if(DEBUG){
+            console.log(`Adding content to ${this.current.type()}: ${token instanceof Token ? token.value : token.type()}`);
+        }
         this.current.addContent(token);
         return this.current;
     }
@@ -145,7 +153,9 @@ interface SyntaxTreeResult {
 function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTreeResult {
     const tree = new SyntaxTree();
     // const stack = new MyStack();
-    console.log('Building syntax tree...');
+    if(DEBUG){
+        console.log('Building syntax tree...');
+    }
     const early_stop = (pos !== null);
     if (early_stop && pos !== null) {
         pos = [...pos] as Position;
@@ -168,7 +178,9 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
             }
             
             const substr = line.substring(col);
-            console.log(`Processing line ${row}, col ${col}: '${substr}'`);
+            if(DEBUG){
+                console.log(`Processing line ${row}, col ${col}: '${substr}'`);
+            }
             if (substr.startsWith('$$')) {
                 if ( tree.current.type() === 'display_math') {
                     tree.exitScope('display_math', '$$', [row, col]);
@@ -183,13 +195,17 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 shift = string.length + 1;
                 col += shift;
             } else if ([/^\\[\\{}%, $]/].some(pattern => pattern.test(substr))) {
-                console.log('Escape sequence match');
+                if(DEBUG){
+                    console.log('Escape sequence match');
+                }
                 tree.addContent(new Token('escape', substr.substring(0, 2), [row, col]));
                 shift = 2;
                 col += shift;
             } else if (substr.match(/^(!?)\[(.*?)\]\((.*?)\)/)){
                 const match = substr.match(/^(!?)\[(.*?)\]\((.*?)\)/);
-                console.log(`Link/Image match: ${match}`);
+                if(DEBUG){
+                    console.log(`Link/Image match: ${match}`);
+                }
                 if (match) {
                     const fullMatch = match[0];
                     const excl = match[1];
@@ -296,7 +312,9 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 col += shift;
             } else if (substr.match(/^\\(\w+)\{/)) {
                 const match = substr.match(/^\\(\w+)\{/);
-                console.log(`Command match w/ brace: ${match}`);
+                if(DEBUG){
+                    console.log(`Command match w/ brace: ${match}`);
+                }
                 if (match) {
                     tree.enterScope('command', match[1], [row, col]);
                     shift = match[0].length;
@@ -304,7 +322,9 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 }
             } else if (substr.match(/^\\(\w+)/)) {
                 const match = substr.match(/^\\(\w+)/);
-                console.log(`Command match w/o brace: ${match}`);
+                if(DEBUG){
+                    console.log(`Command match w/o brace: ${match}`);
+                }
                 if (match) {
                     tree.addContent(new Token('command', match[0], [row, col]));
                     shift = match[0].length;
@@ -346,14 +366,20 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 shift = 1;
                 col += shift;
             } else {
-                console.log('Processing text content');
+                if(DEBUG){
+                    console.log('Processing text content');
+                }
                 // 普通文本内容
                 let textStart = col;
                 while (true) {
-                    // console.log(`row: ${row}, col: ${col}, line[col]: '${line[col]}'`);
+                    if(DEBUG){
+                        console.log(`row: ${row}, col: ${col}, line[col]: '${line[col]}'`);
+                    }
                     if (col >= line.length) break;
                     if(math_env(tree.current)){
-                        // console.log('math_env');
+                        if(DEBUG){
+                            console.log('math_env');
+                        }
                         var match_ = line.substring(col).match(/^[\$\\{}%]/);
                     }else {
                         var match_ = line.substring(col).match(/^[\$\\{}\*~=%^]/);
@@ -417,20 +443,32 @@ function zhihu_tex(tex:string): string {
     return `<img src="https://www.zhihu.com/equation?tex=${encodeURIComponent(tex)}" alt="[公式]" eeimg="1" loading="lazy" data-formula="${tex}">`;
 }
 function ToString(node: ASTNode | Token, option?: FilterOptions): string {
+    if(option === undefined){
+        option = { type: 'md' };
+    }
     if (node instanceof Token) {
         switch (node.type) {
             case 'image':
-                if (option?.zhihu)
+                if (option['type'] == 'zhihu')
                     return ``;
-                else
+                else if (option['type'] == 'md')
                     return `![${node.desc}](${node.url})`;
+                else if (option['type'] == 'tex')
+                    return `\\begin{figure}\n\\includegraphics{${node.url}}\n\\caption{${node.desc}}\n\\end{figure}`;
             case 'link':
-                return `[${node.desc}](${node.url})`;
+                switch (option['type']) {
+                    case 'zhihu':
+                        return `<a href="${node.url}" target="_blank">${node.desc}</a>`;
+                    case 'md':
+                        return `[${node.desc}](${node.url})`;
+                    case 'tex':
+                        return `\\href{${node.url}}{${node.desc}}`;
+                }
             case 'escape':
             case 'text':
                 return node.value;
             case 'newline':
-                if(option?.zhihu){
+                if(option['type'] == 'zhihu'){
                     return '<br>';
                 }else{
                     return '\n';
@@ -444,27 +482,42 @@ function ToString(node: ASTNode | Token, option?: FilterOptions): string {
     } else {
         switch (node.type()) {
             case 'environment':
-                if(option?.zhihu){
-                    var end_val:string = node.end_token ? node.end_token.value : node.begin_token?.value || '';
-                    end_val = ['End','end'].includes(end_val.substring(0, 4)) ? end_val : 'End ' + node.begin_token!.value;
-                    return zhihu_tex(`\\fbox{${node.begin_token?.value}}`) + 
-                            node.content.map(child => ToString(child,option)).join('') + 
-                            zhihu_tex(`\\fbox{${end_val}}`);
-                }else
-                return `\\begin{${node.begin_token?.value}}${node.content.map(child => ToString(child,option)).join('')}\\end{${node.end_token?.value}}`;
+                var begin_val:string = node.begin_token ? node.begin_token.value : '';    
+                var end_val:string = node.end_token ? node.end_token.value : node.begin_token?.value || '';
+
+                var envnames = envNames.map(name => name.toLowerCase());
+                if(envnames.includes(begin_val.toLowerCase())){
+                    if(option['type'] == 'zhihu'){
+                        return zhihu_tex(`\\fbox{${begin_val}}`) + 
+                        node.content.map(child => ToString(child,option)).join('') + 
+                        zhihu_tex(`\\fbox{${end_val}}`);
+                    }else if(option['type'] == 'md'){
+                        return `$\\fcolorbox{red}{white}{${begin_val}}$\n` +
+                                node.content.map(child => ToString(child,option)).join('') +
+                                `\n$\\fcolorbox{red}{white}{${end_val}}$`;
+                    }else if(option['type'] == 'tex'){
+                        return `\\begin{${begin_val}}\n` +
+                                node.content.map(child => ToString(child,option)).join('') +
+                                `\n\\end{${end_val}}`;
+                    }
+                }else {
+                    return `\\begin{${begin_val}}\n` +
+                            node.content.map(child => ToString(child,option)).join('') +
+                            `\n\\end{${end_val}}`;
+                }
             case 'inline_math':
-                var content = node.content.map(child => ToString(child,{zhihu: false}));
+                var content = node.content.map(child => ToString(child,{'type':'md'}));
                 var tex = content.join('');
-                if(option?.zhihu){
+                if(option['type'] == 'zhihu'){
                     return zhihu_tex(tex);
                 } else {
                     // var content = node.content.map(child => ToString(child,option));
                     return `$${tex} $`;
                 }
             case 'display_math':
-                var content = node.content.map(child => ToString(child,{zhihu: false}));
+                var content = node.content.map(child => ToString(child,{'type':'md'}));
                 var tex = content.join('');
-                if(option?.zhihu){
+                if(option['type'] == 'zhihu'){
                     return `<p>${zhihu_tex(tex)}</p>`;
                 } else {
                     return `$$${tex}$$`;
@@ -480,36 +533,47 @@ function ToString(node: ASTNode | Token, option?: FilterOptions): string {
             case 'root':
                 return node.content.map(function (child) { return ToString(child,option); }).join('');
             case 'bold':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<b>${node.content.map(child => ToString(child,option)).join('')}</b>`;
-                else
+                else if (option['type'] == 'md')
                     return `**${node.content.map(child => ToString(child,option)).join('')}**`;
+                else if (option['type'] == 'tex')
+                    return `\\textbf{${node.content.map(child => ToString(child,option)).join('')}}`;
             case 'italic':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<i>${node.content.map(child => ToString(child,option)).join('')}</i>`;
-                else
+                else if (option['type'] == 'md')
                     return `*${node.content.map(child => ToString(child,option)).join('')}*`;
+                else if (option['type'] == 'tex')
+                    return `\\textit{${node.content.map(child => ToString(child,option)).join('')}}`;
             case 'strikethrough':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<s>${node.content.map(child => ToString(child,option)).join('')}</s>`;
-                else
+                else if (option['type'] == 'md')
                     return `~~${node.content.map(child => ToString(child,option)).join('')}~~`;
+                else if (option['type'] == 'tex')
+                    return `\\sout{${node.content.map(child => ToString(child,option)).join('')}}`;
             case 'subscript':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<sub>${node.content.map(child => ToString(child,option)).join('')}</sub>`;
-                else
+                else if (option['type'] == 'md')
                     return `~${node.content.map(child => ToString(child,option)).join('')}~`;
+                else if (option['type'] == 'tex')
+                    return `\\textsubscript{${node.content.map(child => ToString(child,option)).join('')}}`;
             case 'superscript':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<sup>${node.content.map(child => ToString(child,option)).join('')}</sup>`; 
-                else
+                else if (option['type'] == 'md')
                     return `^${node.content.map(child => ToString(child,option)).join('')}^`;
+                else if (option['type'] == 'tex')
+                    return `\\textsuperscript{${node.content.map(child => ToString(child,option)).join('')}}`;
             case 'highlight':
-                if( option?.zhihu)
+                if( option['type'] == 'zhihu')
                     return `<mark>${node.content.map(child => ToString(child,option)).join('')}</mark>`;
-                else
+                else if (option['type'] == 'md')
                     return `==${node.content.map(child => ToString(child,option)).join('')}==`;
-            
+                else if (option['type'] == 'tex')
+                    return `\\hl{${node.content.map(child => ToString(child,option)).join('')}}`;
             default:
                 throw new Error(`Unhandled ASTNode type in ToString: ${node.type()}`);
                 return '<unknown>';
@@ -609,7 +673,9 @@ function math_env(node: ASTNode): boolean {
     //         str.push(node.begin_token.type);
     //     node = node.parent!;
     // }
-    // console.log(str);
+    if(DEBUG){
+        console.log({ nodeType: node.begin_token?.type, nodeValue: node.begin_token?.value, phase: 'math_env_start' });
+    }
     while(node != null){
         if( node.begin_token){
             if(node.begin_token.type === 'environment' && ['equation','align','math','display_math'].includes(node.begin_token.value.toLowerCase())){
@@ -626,8 +692,9 @@ function math_env(node: ASTNode): boolean {
 }
 
 interface FilterOptions {
-    zhihu?: boolean;
-    [key: string]: any;
+    type: 'zhihu' | 'md' | 'tex';
+    // zhihu?: boolean;
+    // [key: string]: any;
 }
 
 function filter_before(md: string, options?: FilterOptions): string {
@@ -655,7 +722,7 @@ function filter_before(md: string, options?: FilterOptions): string {
         });
         return newNode;
     });
-    var envNames:string[] = ["Theorem", "Definition", "Lemma", "Proposition", "Corollary", "Example", "Remark"];
+
     envNames.forEach((str: string) => {
         replaceNode(res.tree, (node: ASTNode) => {
             return node.type() === 'environment' && !!node.begin_token?.value && node.begin_token.value.toLowerCase().startsWith(str.toLowerCase());

@@ -2,11 +2,21 @@ const express = require('express');
 const path = require('path');
 const app = express();
 const options = require('./options.js').options;
+const { renderStaticMarkdownPage } = require('./utils/static_serve.js');
 
 const notes = require('./notes.js');
 require('./utils/update.js');
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (req, res) => {
+    renderStaticMarkdownPage(req, res, path.join(__dirname, 'public', 'main.md'));
+});
+
+app.get('/about', (req, res) => {
+    renderStaticMarkdownPage(req, res, path.join(__dirname, 'public', 'about.md'));
+});
+
 app.use(options.site_root, notes);
 
 
@@ -21,8 +31,8 @@ process.argv.forEach((arg, idx, arr) => {
     if (arg == '--convert' && arr[idx + 1]) {
         console.log('convert mode');
         var filename = arr[idx + 1];
-        const { file_convert } = require('./utils/converter.js');
-        file_convert(filename);
+        const { file_convert_zhihu } = require('./utils/converter.js');
+        file_convert_zhihu(filename);
         process.exit(0);
     }
 });
