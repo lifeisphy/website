@@ -1,11 +1,15 @@
 {
   "compilerOptions": {
     "target": "ES2021",
-    "lib": ["ES2021"],
+    "lib": ["ES2021", "DOM"],
     "module": "commonjs",
+    "jsx": "react",
+    "types": ["node", "react"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
-  }
+  },
+  "include": ["utils/**/*"],
+  "exclude": ["node_modules"]
 }

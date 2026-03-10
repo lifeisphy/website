@@ -223,7 +223,7 @@ function build_syntax_tree(buf: string[], pos: Position | null = null): SyntaxTr
                 if (match) {
                     const fullMatch = match[0];
                     const name = match[3];
-                    if(tree.current.type() == 'environment' &&  "End " + tree.current.begin_token!.value == name) {
+                    if(tree.current.type() == 'environment' && name.startsWith('End ') && tree.current.begin_token?.value.startsWith (name.substring(4))) {
                         tree.exitScope('environment', name, [row, col]);
                     }else {
                         tree.enterScope('environment', name, [row, col]);
@@ -426,21 +426,25 @@ function traverseTree(node: ASTNode, callback: (node: ASTNode | Token, depth: nu
     }
 }
 
-// 辅助函数：打印语法树
+var repr = (str: string|undefined) => {
+    if (str === undefined) return '';
+    return str.replaceAll('\n', '\\n').replaceAll('\t', '\\t').replaceAll('\r','\\r');
+};
 function printTree(root: ASTNode): void {
+// 辅助函数：打印语法树
     traverseTree(root, (node: ASTNode | Token, depth: number) => {
         const indent = '  '.repeat(depth);
         if( node instanceof Token) {
-            console.log(`${indent}Token - ${node.type}: "${node.value=='\n'?'\\n':node.value}" at ${node.position}`);
+            console.log(`${indent}Token - ${node.type}: "${repr(node.value)}" at ${node.position}`);
             return;
         }else if(node instanceof ASTNode) {
-            console.log(`${indent}AST Node - ${node.begin_token?.type},${node.begin_token?.value} from ${node.begin_token?.position} to ${node.end_token?.position}`);
+            console.log(`${indent}AST Node - ${node.begin_token?.type},${repr(node.begin_token?.value)} from ${node.begin_token?.position} to ${node.end_token?.position}`);
             return;
         }
     });
 }
 function zhihu_tex(tex:string): string {
-    return `<img src="https://www.zhihu.com/equation?tex=${encodeURIComponent(tex)}" alt="[公式]" eeimg="1" loading="lazy" data-formula="${tex}">`;
+    return `<img src="https://www.zhihu.com/equation?tex=${encodeURIComponent(tex)}" alt="[公式]" eeimg="1" loading="lazy" data-formula="${repr(tex)}">`;
 }
 function ToString(node: ASTNode | Token, option?: FilterOptions): string {
     if(option === undefined){
@@ -699,7 +703,8 @@ interface FilterOptions {
 
 function filter_before(md: string, options?: FilterOptions): string {
 // 处理markdown文件, before converting to html
-    var res = build_syntax_tree(md.split('\n'));
+    var res = build_syntax_tree(md.split(md.includes('\r\n') ? '\r\n' : '\n'));
+    printTree(res.tree);
     replaceNode(res.tree, (node: ASTNode) => {
         return node.type() === 'command' && node.begin_token?.value === 'bra';
     }, (node: ASTNode) => {
@@ -738,6 +743,7 @@ function filter_before(md: string, options?: FilterOptions): string {
     });
     var md: string;
     md = ToString(res.tree, options);
+    
     return md;
 }
 

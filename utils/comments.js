@@ -174,6 +174,6 @@ function migrateLegacyCommentsIfNeeded() {
     tx();
 }
 
-migrateLegacyCommentsIfNeeded();
+// migrateLegacyCommentsIfNeeded();
 
 module.exports = { add_comment, get_comments, comment_exists, ensure_post_exists, get_comments_count };

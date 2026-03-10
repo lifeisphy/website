@@ -40,7 +40,7 @@ katex_macros = {
 show_time= true;
 filter_options = {
     showYAML: true,
-    zhihu: false,
+    type: 'md',
 }
 tag_options = {
     truncationLength: 200,

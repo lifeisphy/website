@@ -1,12 +1,12 @@
-const { compile, run } = require('@mdx-js/mdx');
 const { pathToFileURL } = require('url');
-const remarkKatex = require('./remark_katex');
-const rehypeKatex = require('rehype-katex').default;
 
 async function renderMdxToHtml(source, filePath) {
   const jsxRuntime = await import('react/jsx-runtime');
   const React = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
+  const { compile, run } = await import('@mdx-js/mdx');
+  const remarkKatex = await import('./remark_katex');
+  const rehypeKatex = await import('rehype-katex').default;
 
   const compiled = await compile(source, {
     outputFormat: 'function-body',
